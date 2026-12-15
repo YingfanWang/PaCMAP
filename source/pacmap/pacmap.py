@@ -155,6 +155,16 @@ def sample_neighbors_pair_basis(n_basis, X, scaled_dist, nbrs, n_neighbors):
     return pair_neighbors
 
 
+@numba.njit("i4[:](i4,i4,i4[:])", nogil=True, cache=True)
+def _sample_MN_candidates(n, i, previous):
+    # The anchor and the mid-near points already chosen for it are excluded.
+    # Sampling without replacement cannot draw more than the remaining pool.
+    count = min(6, n - 1 - previous.size)
+    if count < 2:
+        raise ValueError("A mid-near pair requires at least two remaining candidates.")
+    return sample_FP(count, n, previous, i)
+
+
 @numba.njit("i4[:,:](f4[:,:],i4,i4)", nogil=True, cache=True)
 def sample_MN_pair(X, n_MN, option=0):
     '''Sample Mid Near pairs.'''
@@ -162,13 +172,10 @@ def sample_MN_pair(X, n_MN, option=0):
     pair_MN = np.empty((n * n_MN, 2), dtype=np.int32)
     for i in numba.prange(n):
         for j in range(n_MN):
-            sampled = sample_FP(
-                n_samples=6,
-                maximum=n,
-                reject_ind=pair_MN[i * n_MN:i * n_MN + j, 1],
-                self_ind=i
+            sampled = _sample_MN_candidates(
+                n, i, pair_MN[i * n_MN:i * n_MN + j, 1]
             )
-            dist_list = np.empty((6), dtype=np.float32)
+            dist_list = np.empty(sampled.size, dtype=np.float32)
             for t in range(sampled.shape[0]):
                 dist_list[t] = calculate_dist(
                     X[i], X[sampled[t]], distance_index=option)
@@ -190,13 +197,10 @@ def sample_MN_pair_deterministic(X, n_MN, random_state, option=0):
         for j in range(n_MN):
             # Shifting the seed to prevent sampling the same pairs
             np.random.seed(random_state + i * n_MN + j)
-            sampled = sample_FP(
-                n_samples=6,
-                maximum=n,
-                reject_ind=pair_MN[i * n_MN:i * n_MN + j, 1],
-                self_ind=i
+            sampled = _sample_MN_candidates(
+                n, i, pair_MN[i * n_MN:i * n_MN + j, 1]
             )
-            dist_list = np.empty((6), dtype=np.float32)
+            dist_list = np.empty(sampled.size, dtype=np.float32)
             for t in range(sampled.shape[0]):
                 dist_list[t] = calculate_dist(
                     X[i], X[sampled[t]], distance_index=option)
@@ -216,13 +220,10 @@ def sample_MN_pair_precomputed(dist_matrix, n_MN):
     pair_MN = np.empty((n * n_MN, 2), dtype=np.int32)
     for i in numba.prange(n):
         for j in range(n_MN):
-            sampled = sample_FP(
-                n_samples=6,
-                maximum=n,
-                reject_ind=pair_MN[i * n_MN:i * n_MN + j, 1],
-                self_ind=i
+            sampled = _sample_MN_candidates(
+                n, i, pair_MN[i * n_MN:i * n_MN + j, 1]
             )
-            dist_list = np.empty((6), dtype=np.float32)
+            dist_list = np.empty(sampled.size, dtype=np.float32)
             for t in range(sampled.shape[0]):
                 dist_list[t] = dist_matrix[i, sampled[t]]
             min_dic = np.argmin(dist_list)
@@ -243,13 +244,10 @@ def sample_MN_pair_deterministic_precomputed(dist_matrix, n_MN, random_state):
         for j in range(n_MN):
             # Shifting the seed to prevent sampling the same pairs
             np.random.seed(random_state + i * n_MN + j)
-            sampled = sample_FP(
-                n_samples=6,
-                maximum=n,
-                reject_ind=pair_MN[i * n_MN:i * n_MN + j, 1],
-                self_ind=i
+            sampled = _sample_MN_candidates(
+                n, i, pair_MN[i * n_MN:i * n_MN + j, 1]
             )
-            dist_list = np.empty((6), dtype=np.float32)
+            dist_list = np.empty(sampled.size, dtype=np.float32)
             for t in range(sampled.shape[0]):
                 dist_list[t] = dist_matrix[i, sampled[t]]
             min_dic = np.argmin(dist_list)
