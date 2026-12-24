@@ -94,6 +94,18 @@ def test_pacmap_same_dimensional_3d(backend):
     out = pm.fit_transform(data)
     assert out.shape == (1000, 3)
 
+@pytest.mark.parametrize("n_second", [50, 400])
+def test_pacmap_refit_different_sample_size(n_second):
+    """Test that refitting on a dataset of another size resamples the pairs."""
+    pm = pacmap.PaCMAP()
+    pm.fit_transform(np.random.normal(size=(200, 5)))
+    out = pm.fit_transform(np.random.normal(size=(n_second, 5)))
+    assert out.shape == (n_second, 2)
+    assert np.all(np.isfinite(out))
+    for pairs in (pm.pair_neighbors, pm.pair_MN, pm.pair_FP):
+        assert np.array_equal(np.unique(pairs[:, 0]), np.arange(n_second))
+        assert pairs.max() < n_second
+
 @pytest.mark.parametrize("backend", get_available_backends())
 def test_pacmap_fashion_mnist(backend, fmnist_data):
     """Test PaCMAP with Fashion-MNIST subset."""
