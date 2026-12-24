@@ -1596,6 +1596,11 @@ class PaCMAP(BaseEstimator):
         '''
         # Creating pairs
         print_verbose("Finding pairs", self.verbose)
+        if (self.pair_neighbors is not None
+                and getattr(self, "num_instances", X.shape[0]) != X.shape[0]):
+            # The pairs saved by a previous fit index a dataset of another size.
+            print_verbose("Stored pairs do not match the sample size, resampling.", self.verbose)
+            self.del_pairs()
         if self.pair_neighbors is None:
             self.pair_neighbors, self.pair_MN, self.pair_FP, self.tree = generate_pair(
                 X, self.n_neighbors, self.n_MN, self.n_FP, self.distance, self.verbose, self.knn_backend
