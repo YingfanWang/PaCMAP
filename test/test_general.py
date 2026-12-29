@@ -70,6 +70,31 @@ def test_pacmap_small_dataset(backend):
     f_out = f.fit_transform(sample_small_data)
     assert f_out.shape == (40, 2)
 
+@pytest.mark.parametrize("distance", ["euclidean", "precomputed"])
+@pytest.mark.parametrize("random_state", [None, 42])
+def test_mid_near_pairs_small_candidate_pool(distance, random_state):
+    # Seven points leave six candidates for the first draw and only five
+    # for the second. Powers of two avoid ties in each row.
+    x = 2.0 ** np.arange(7)
+    distances = np.abs(x[:, None] - x)
+    X = distances if distance == "precomputed" else np.column_stack((x, x))
+    reducer = pacmap.PaCMAP(n_neighbors=2, MN_ratio=1, FP_ratio=1,
+                            distance=distance, random_state=random_state,
+                            num_iters=(1, 1, 1))
+
+    embedding = reducer.fit_transform(X, init="random")
+
+    # Each draw picks the second-nearest remaining point. Column 0 is self.
+    expected = np.argsort(distances, axis=1)[:, 2:4]
+    np.testing.assert_array_equal(reducer.pair_MN[:, 1].reshape(7, 2), expected)
+    assert np.isfinite(embedding).all()
+
+def test_mid_near_requires_two_remaining_candidates():
+    # Once the first point is selected there is no second-nearest point left.
+    X = np.arange(3, dtype=np.float32).reshape(-1, 1)
+    with pytest.raises(ValueError, match="two remaining candidates"):
+        pacmap.sample_MN_pair(X, 2, 0)
+
 @pytest.mark.parametrize("backend", get_available_backends())
 def test_pacmap_large_dataset(backend):
     """Test PaCMAP with larger dataset."""
