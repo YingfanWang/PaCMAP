@@ -36,8 +36,8 @@ def setup_transform_test(mnist_data, n_splits, save_tree=False):
             dist = np.linalg.norm(X_test[xp0-len(X_train)] - X_train[xp1])
             print(y[xp0], y[xp1], dist)
         for i in range(10):
-            xp0 = reducer.pair_neighbors[i*100][0]
-            xp1 = reducer.pair_neighbors[i*100][1]
+            xp0 = reducer.pair_neighbors_[i*100][0]
+            xp1 = reducer.pair_neighbors_[i*100][1]
             dist = np.linalg.norm(X_train[xp0] - X_train[xp1])
             print(y[xp0], y[xp1], dist)
 

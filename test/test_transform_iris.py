@@ -34,8 +34,8 @@ def test_iris_transform_with_tree(iris_data):
         dist = np.linalg.norm(iris[xp0-len(iris)] - iris[xp1])
         print(y[xp0], y[xp1], dist)
     for i in range(10):
-        xp0 = reducer.pair_neighbors[i*100][0]
-        xp1 = reducer.pair_neighbors[i*100][1]
+        xp0 = reducer.pair_neighbors_[i*100][0]
+        xp1 = reducer.pair_neighbors_[i*100][1]
         dist = np.linalg.norm(iris[xp0] - iris[xp1])
         print(y[xp0], y[xp1], dist)
 
@@ -67,8 +67,8 @@ def test_iris_transform_without_tree(iris_data):
         dist = np.linalg.norm(iris[xp0-len(iris)] - iris[xp1])
         print(y[xp0], y[xp1], dist)
     for i in range(10):
-        xp0 = reducer.pair_neighbors[i*100][0]
-        xp1 = reducer.pair_neighbors[i*100][1]
+        xp0 = reducer.pair_neighbors_[i*100][0]
+        xp1 = reducer.pair_neighbors_[i*100][1]
         dist = np.linalg.norm(iris[xp0] - iris[xp1])
         print(y[xp0], y[xp1], dist)
 
