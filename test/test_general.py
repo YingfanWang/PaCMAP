@@ -86,7 +86,7 @@ def test_mid_near_pairs_small_candidate_pool(distance, random_state):
 
     # Each draw picks the second-nearest remaining point. Column 0 is self.
     expected = np.argsort(distances, axis=1)[:, 2:4]
-    np.testing.assert_array_equal(reducer.pair_MN[:, 1].reshape(7, 2), expected)
+    np.testing.assert_array_equal(reducer.pair_MN_[:, 1].reshape(7, 2), expected)
     assert np.isfinite(embedding).all()
 
 def test_mid_near_requires_two_remaining_candidates():
@@ -118,6 +118,18 @@ def test_pacmap_same_dimensional_3d(backend):
     pm = pacmap.PaCMAP(n_components=3, knn_backend=backend)
     out = pm.fit_transform(data)
     assert out.shape == (1000, 3)
+
+@pytest.mark.parametrize("n_second", [50, 400])
+def test_pacmap_refit_different_sample_size(n_second):
+    """Test that refitting on a dataset of another size resamples the pairs."""
+    pm = pacmap.PaCMAP()
+    pm.fit_transform(np.random.normal(size=(200, 5)))
+    out = pm.fit_transform(np.random.normal(size=(n_second, 5)))
+    assert out.shape == (n_second, 2)
+    assert np.all(np.isfinite(out))
+    for pairs in (pm.pair_neighbors_, pm.pair_MN_, pm.pair_FP_):
+        assert np.array_equal(np.unique(pairs[:, 0]), np.arange(n_second))
+        assert pairs.max() < n_second
 
 @pytest.mark.parametrize("backend", get_available_backends())
 def test_pacmap_fashion_mnist(backend, fmnist_data):
@@ -163,8 +175,8 @@ def test_pacmap_mnist(tmp_path, backend, output_dir, mnist_data):
 def debug_nondeterminism(b, c):
     print("The output is not deterministic. Checking pairs...")
     if hasattr(b, 'pair_FP') and hasattr(c, 'pair_FP'):
-        fp_diff = np.sum(np.abs(b.pair_FP.astype(int) - c.pair_FP.astype(int)))
-        mn_diff = np.sum(np.abs(b.pair_MN.astype(int) - c.pair_MN.astype(int)))
+        fp_diff = np.sum(np.abs(b.pair_FP_.astype(int) - c.pair_FP_.astype(int)))
+        mn_diff = np.sum(np.abs(b.pair_MN_.astype(int) - c.pair_MN_.astype(int)))
         if fp_diff > 1e-8 or mn_diff > 1e-8:
             print(f"Pairs are not deterministic. FP diff: {fp_diff}, MN diff: {mn_diff}")
 

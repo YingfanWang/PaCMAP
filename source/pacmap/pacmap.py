@@ -1341,37 +1341,39 @@ class PaCMAP(BaseEstimator):
             raise ImportError("knn_backend='voyager' requested, but voyager is not installed.")
 
     def decide_num_pairs(self, n):
-        if self.n_neighbors is None:
+        # Resolve into n_neighbors_ so the constructor argument survives refits.
+        self.n_neighbors_ = self.n_neighbors
+        if self.n_neighbors_ is None:
             if n <= 10000:
-                self.n_neighbors = 10
+                self.n_neighbors_ = 10
             else:
-                self.n_neighbors = int(round(10 + 15 * (np.log10(n) - 4)))
-        self.n_MN = int(round(self.n_neighbors * self.MN_ratio))
-        self.n_FP = int(round(self.n_neighbors * self.FP_ratio))
+                self.n_neighbors_ = int(round(10 + 15 * (np.log10(n) - 4)))
+        self.n_MN = int(round(self.n_neighbors_ * self.MN_ratio))
+        self.n_FP = int(round(self.n_neighbors_ * self.FP_ratio))
 
-        if n - 1 < self.n_neighbors:
+        if n - 1 < self.n_neighbors_:
             logger.warning("Sample size is smaller than number of neighbor pairs"
                            " requested. n_neighbors will be reduced.")
-        self.n_neighbors = min(self.n_neighbors, n - 1)
+        self.n_neighbors_ = min(self.n_neighbors_, n - 1)
         if n - 1 < self.n_FP:
             logger.warning("Sample size cannot accommodate number of further pairs"
                            " requested. n_FP will be reduced.")
-        self.n_FP = min(self.n_FP, n - 1 - self.n_neighbors)
+        self.n_FP = min(self.n_FP, n - 1 - self.n_neighbors_)
         if n - 1 < self.n_MN:
             logger.warning("Sample size is smaller than number of mid-near pairs"
                            " requested. n_MN will be reduced.")
         self.n_MN = min(self.n_MN, n - 1)
 
 
-        if self.n_neighbors + self.n_MN + self.n_FP >= n:
+        if self.n_neighbors_ + self.n_MN + self.n_FP >= n:
             logger.warning("Sample size is smaller than the total number of assigned points, n_neighbors, n_MN, n_FP would be reorganized")
-            self.n_neighbors = int(n / ( 1 + self.MN_ratio + self.FP_ratio))
+            self.n_neighbors_ = int(n / ( 1 + self.MN_ratio + self.FP_ratio))
             self.n_MN = int(n / ( 1 + self.MN_ratio + self.FP_ratio) * self.MN_ratio)
             self.n_FP = int(n / ( 1 + self.MN_ratio + self.FP_ratio) * self.FP_ratio)
 
 
         disable_checks = os.environ.get("PACMAP_DISABLE_CHECKS", "").lower() in {"1", "true", "yes"}
-        if self.n_neighbors < 1:
+        if self.n_neighbors_ < 1:
             msg = "The number of nearest neighbors can't be less than 1"
             if disable_checks:
                 logger.warning(msg)
@@ -1447,7 +1449,7 @@ class PaCMAP(BaseEstimator):
             "PaCMAP(n_neighbors={}, n_MN={}, n_FP={}, distance={}, "
             "lr={}, n_iters={}, apply_pca={}, opt_method='adam', "
             "verbose={}, intermediate={}, seed={}, knn_backend={})".format(
-                self.n_neighbors,
+                self.n_neighbors_,
                 self.n_MN,
                 self.n_FP,
                 self.distance,
@@ -1465,12 +1467,12 @@ class PaCMAP(BaseEstimator):
         self.num_instances = X.shape[0]
         self.num_dimensions = X.shape[1]
         # Initialize and Optimize the embedding
-        self.embedding_, self.intermediate_states, self.pair_neighbors, self.pair_MN, self.pair_FP = pacmap(
+        self.embedding_, self.intermediate_states, self.pair_neighbors_, self.pair_MN_, self.pair_FP_ = pacmap(
             X,
             self.n_components,
-            self.pair_neighbors,
-            self.pair_MN,
-            self.pair_FP,
+            self.pair_neighbors_,
+            self.pair_MN_,
+            self.pair_FP_,
             self.lr,
             self.num_iters,
             init,
@@ -1559,7 +1561,7 @@ class PaCMAP(BaseEstimator):
                                      self.apply_pca, self.verbose)
         # Sample pairs
         self.pair_XP = generate_extra_pair_basis(basis, X,
-                                                 self.n_neighbors,
+                                                 getattr(self, "n_neighbors_", self.n_neighbors),
                                                  self.tree,
                                                  self.distance,
                                                  self.verbose,
@@ -1592,24 +1594,35 @@ class PaCMAP(BaseEstimator):
         save_tree: bool
             Whether to save the annoy index tree after finding the nearest neighbor pairs.
         '''
-        # Creating pairs
+        # Creating pairs. Only pairs passed by the user are reused; the pairs
+        # sampled by a previous fit are always replaced.
         print_verbose("Finding pairs", self.verbose)
+        self.tree = None
         if self.pair_neighbors is None:
-            self.pair_neighbors, self.pair_MN, self.pair_FP, self.tree = generate_pair(
-                X, self.n_neighbors, self.n_MN, self.n_FP, self.distance, self.verbose, self.knn_backend
+            self.pair_neighbors_, self.pair_MN_, self.pair_FP_, self.tree = generate_pair(
+                X, self.n_neighbors_, self.n_MN, self.n_FP, self.distance, self.verbose, self.knn_backend
             )
             print_verbose("Pairs sampled successfully.", self.verbose)
         elif self.pair_MN is None and self.pair_FP is None:
             print_verbose(
                 "Using user provided nearest neighbor pairs.", self.verbose)
             assert self.pair_neighbors.shape == (
-                X.shape[0] * self.n_neighbors, 2), "The shape of the user provided nearest neighbor pairs is incorrect."
-            self.pair_neighbors, self.pair_MN, self.pair_FP = generate_pair_no_neighbors(
-                X, self.n_neighbors, self.n_MN, self.n_FP, self.pair_neighbors, self.distance, self.verbose
+                X.shape[0] * self.n_neighbors_, 2), "The shape of the user provided nearest neighbor pairs is incorrect."
+            self.pair_neighbors_, self.pair_MN_, self.pair_FP_ = generate_pair_no_neighbors(
+                X, self.n_neighbors_, self.n_MN, self.n_FP, self.pair_neighbors, self.distance, self.verbose
             )
             print_verbose("Pairs sampled successfully.", self.verbose)
         else:
-            print_verbose("Using stored pairs.", self.verbose)
+            print_verbose("Using user provided pairs.", self.verbose)
+            for name in ("pair_neighbors", "pair_MN", "pair_FP"):
+                pairs = getattr(self, name)
+                if pairs is None:
+                    raise ValueError(f"{name} is missing: pass pair_neighbors alone, or all three kinds of pairs.")
+                if pairs.size and (pairs.min() < 0 or pairs.max() >= X.shape[0]):
+                    raise ValueError(f"{name} contains indices outside the {X.shape[0]} samples in X.")
+            self.pair_neighbors_ = self.pair_neighbors
+            self.pair_MN_ = self.pair_MN
+            self.pair_FP_ = self.pair_FP
 
         if not save_tree:
             self.tree = None
@@ -1618,11 +1631,11 @@ class PaCMAP(BaseEstimator):
 
     def del_pairs(self):
         '''
-        Delete stored pairs.
+        Delete the pairs kept from the last fit. Pairs passed by the user are not affected.
         '''
-        self.pair_neighbors = None
-        self.pair_MN = None
-        self.pair_FP = None
+        self.pair_neighbors_ = None
+        self.pair_MN_ = None
+        self.pair_FP_ = None
         return self
 
 @numba.njit("i4[:](i4,i4,i4[:],i4, f4[:,:], f4)", nogil=True, cache=True)
@@ -1975,7 +1988,7 @@ class LocalMAP(PaCMAP):
             "LocalMAP(n_neighbors={}, n_MN={}, n_FP={}, distance={}, "
             "lr={}, n_iters={}, apply_pca={}, opt_method='adam', "
             "verbose={}, intermediate={}, low_dist_threshold={}, seed={}, knn_backend={})".format(
-                self.n_neighbors,
+                self.n_neighbors_,
                 self.n_MN,
                 self.n_FP,
                 self.distance,
@@ -1994,12 +2007,12 @@ class LocalMAP(PaCMAP):
         self.num_instances = X.shape[0]
         self.num_dimensions = X.shape[1]
         # Initialize and Optimize the embedding
-        self.embedding_, self.intermediate_states, self.pair_neighbors, self.pair_MN, self.pair_FP = localmap(
+        self.embedding_, self.intermediate_states, self.pair_neighbors_, self.pair_MN_, self.pair_FP_ = localmap(
             X,
             self.n_components,
-            self.pair_neighbors,
-            self.pair_MN,
-            self.pair_FP,
+            self.pair_neighbors_,
+            self.pair_MN_,
+            self.pair_FP_,
             self.lr,
             self.num_iters,
             init,

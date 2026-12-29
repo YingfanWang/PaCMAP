@@ -15,6 +15,7 @@ install:
 test:
 	uv run pytest \
 		test/test_general.py \
+		test/test_refit.py \
 		test/test_transform_iris.py \
 		test/test_randomness.py \
 		test/test_transform.py \

@@ -1,5 +1,18 @@
 # Release Notes
 
+- Unreleased
+
+  **Breaking:** refitting an estimator no longer reuses the pairs sampled by the previous `fit`
+  (#152, thanks @Egbertjing). Reusing them gave wrong embeddings, NaN or crashes when the data changed.
+  The pairs sampled by `fit` are now stored in `pair_neighbors_`, `pair_MN_` and `pair_FP_`, and the number
+  of neighbors actually used in `n_neighbors_`. The constructor arguments `pair_neighbors`, `pair_MN`,
+  `pair_FP` and `n_neighbors` are no longer modified by `fit`. Code that reads `reducer.pair_neighbors`
+  after fitting should read `reducer.pair_neighbors_` instead.
+
+  To reuse pairs across hyperparameters, pass them explicitly:
+  `PaCMAP(pair_neighbors=r.pair_neighbors_, pair_MN=r.pair_MN_, pair_FP=r.pair_FP_, lr=0.5)`.
+  Pairs that index samples outside `X` now raise `ValueError`.
+
 - 0.10.0
 
   Fix loading saved Voyager-backed PaCMAP and LocalMAP estimators on Windows

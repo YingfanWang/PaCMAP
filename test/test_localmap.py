@@ -45,9 +45,9 @@ def test_localmap_small_n_reorganization(backend):
     assert embedding.shape == (n_samples, 2)
     
     # Verify pairs were generated (adjusted internally by the algorithm)
-    assert lm.pair_neighbors is not None
-    assert lm.pair_MN is not None
-    assert lm.pair_FP is not None
+    assert lm.pair_neighbors_ is not None
+    assert lm.pair_MN_ is not None
+    assert lm.pair_FP_ is not None
 
 @pytest.mark.parametrize("backend", get_available_backends())
 def test_localmap_determinism(backend, sample_data):
