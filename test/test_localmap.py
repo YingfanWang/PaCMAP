@@ -14,6 +14,20 @@ except ImportError:
         print("generate_figure called (test_utils not found)")
 
 
+@pytest.mark.parametrize("rejected", [0, 1, 2], ids=["self", "neighbor", "too-far"])
+def test_localmap_sampling_draw_limit(monkeypatch, rejected):
+    """Every rejection must count towards the per-pair draw limit."""
+    embedding = np.array([[0, 0], [0, 1], [4, 0], [1, 0]], dtype=np.float32)
+    neighbors = np.array([1], dtype=np.int32)
+    draws = iter([rejected] * 100 + [3])
+    monkeypatch.setattr(np.random, "randint", lambda maximum: next(draws))
+
+    # Use the Python implementation to control the random draws.
+    result = pacmap.sample_FP_nearby.py_func(1, 4, neighbors, 0, embedding, 1.0)
+    np.testing.assert_array_equal(result, [-1])
+    assert next(draws, None) == 3
+
+
 @pytest.mark.parametrize("backend", get_available_backends())
 def test_localmap_initialization(backend):
     """Test that LocalMAP can be initialized successfully with all backends."""
