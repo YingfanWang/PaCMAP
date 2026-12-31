@@ -1634,6 +1634,9 @@ def sample_FP_nearby(n_samples, maximum, reject_ind, self_ind, Y, low_dist_thres
         reject_sample = True
         count = 0
         while reject_sample:
+            if count >= 100:
+                j = -1
+                break
             j = np.random.randint(maximum)
             count += 1
             if j == self_ind:
@@ -1650,10 +1653,6 @@ def sample_FP_nearby(n_samples, maximum, reject_ind, self_ind, Y, low_dist_thres
                         continue
                     else:
                         reject_sample = False
-            
-            if count > 100:
-                j = -1
-                reject_sample = False
         result[i] = j
     return result
 
